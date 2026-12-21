@@ -7,6 +7,12 @@ document.getElementById('day').prepend(panel);
 const el=id=>document.getElementById(id);
 const norm2=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 Object.assign(foods,{
+ 'Pão de leite (estimativa)':[300,8,52,7],
+ 'Requeijão cremoso (estimativa)':[257,9,3,23],
+ 'Café com leite sem açúcar (estimativa)':[32,1.7,2.5,1.7],
+ 'Suco de frutas sem açúcar (estimativa)':[45,.5,10,.1],
+ 'Cuscuz com calabresa (estimativa)':[190,6,24,8],
+ 'Mingau de tapioca (estimativa)':[115,3,19,3],
  'Frango frito (estimativa)':[260,24,8,15],
  'Molho de frango (caldo)':[65,3,5,4],
  'Pepino cru':[15,.7,3.6,.1],
@@ -16,7 +22,7 @@ Object.assign(foods,{
 });
 const units={ 'colher de sopa':15,'colheres de sopa':15,'colher de servir':30,'colheres de servir':30,'colher':15,'colheres':15,'concha':100,'conchas':100,'copo':200,'copos':200,'xicara':200,'xicaras':200,'fatia':25,'fatias':25,'unidade':50,'unidades':50,'file':100,'files':100,'prato':250,'pratos':250,'g':1,'grama':1,'gramas':1,'ml':1};
 const specific={'ovo cozido':50,'ovo frito (sem oleo adicionado)':50,'banana':90,'mamao':150,'maca':130,'pao frances':50,'peito de frango grelhado':100,'carne moida magra cozida':100};
-const alias={'frango frito com caldo':'Frango frito (estimativa)','frango frito':'Frango frito (estimativa)','caldo':'Molho de frango (caldo)','caldo de frango':'Molho de frango (caldo)','salada de pepino':'Pepino cru','pepino':'Pepino cru','repolho':'Repolho cru','tomate':'Tomate cru','alface':'Alface crua','arroz':'Arroz cozido','feijao':'Feijão cozido','frango':'Peito de frango grelhado','peito de frango':'Peito de frango grelhado','carne moida':'Carne moída magra cozida','ovo':'Ovo cozido','ovos':'Ovo cozido','pao':'Pão francês','leite':'Leite integral','cuscuz':'Cuscuz de milho cozido','batata doce':'Batata-doce cozida','macarrao':'Macarrão cozido','aipim':'Aipim cozido','inhame':'Inhame cozido','oleo':'Óleo de soja','lentilha':'Lentilha cozida','legumes':'Legumes cozidos','salada':'Salada de folhas e tomate','cafe':'Café sem açúcar','ovo frito':'Ovo frito (sem óleo adicionado)','ovos fritos':'Ovo frito (sem óleo adicionado)'};
+const alias={'pao de leite':'Pão de leite (estimativa)','paes de leite':'Pão de leite (estimativa)','requeijao':'Requeijão cremoso (estimativa)','cafe com leite sem acucar':'Café com leite sem açúcar (estimativa)','suco de frutas sem acucar':'Suco de frutas sem açúcar (estimativa)','suco de fruta sem acucar':'Suco de frutas sem açúcar (estimativa)','cuscuz com calabresa':'Cuscuz com calabresa (estimativa)','mingau de tapioca':'Mingau de tapioca (estimativa)','frango frito com caldo':'Frango frito (estimativa)','frango frito':'Frango frito (estimativa)','caldo':'Molho de frango (caldo)','caldo de frango':'Molho de frango (caldo)','salada de pepino':'Pepino cru','pepino':'Pepino cru','repolho':'Repolho cru','tomate':'Tomate cru','alface':'Alface crua','arroz':'Arroz cozido','feijao':'Feijão cozido','frango':'Peito de frango grelhado','peito de frango':'Peito de frango grelhado','carne moida':'Carne moída magra cozida','ovo':'Ovo cozido','ovos':'Ovo cozido','pao':'Pão francês','leite':'Leite integral','cuscuz':'Cuscuz de milho cozido','batata doce':'Batata-doce cozida','macarrao':'Macarrão cozido','aipim':'Aipim cozido','inhame':'Inhame cozido','oleo':'Óleo de soja','lentilha':'Lentilha cozida','legumes':'Legumes cozidos','salada':'Salada de folhas e tomate','cafe':'Café sem açúcar','ovo frito':'Ovo frito (sem óleo adicionado)','ovos fritos':'Ovo frito (sem óleo adicionado)'};
 const numberWords={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,meia:0.5,meio:0.5};
 let pending=[],kind='Almoço';
 function msg(who,t){let p=document.createElement('p');p.style.cssText='padding:10px;border-radius:12px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere';p.textContent=who+': '+t;el('assistantChat').append(p);el('assistantChat').scrollTop=el('assistantChat').scrollHeight;}
@@ -32,8 +38,9 @@ function parse(raw){
  let key=findFood(name);
  if(!key&&unit&&['unidade','unidades','fatia','fatias','file','files'].includes(unit)){key=findFood(name.replace(/s$/,''))}
  if(!key&&!unit){key=findFood(rest.replace(/s$/,''))}
- let liquid=key&&['Leite integral','Café sem açúcar'].includes(key);
+ let liquid=key&&['Leite integral','Café sem açúcar','Café com leite sem açúcar (estimativa)','Suco de frutas sem açúcar (estimativa)','Mingau de tapioca (estimativa)'].includes(key);
  let factor=unit?units[unit]:key?(specific[norm2(key)]||50):0;
+ if(key==='Pão de leite (estimativa)'&&!unit)factor=50;
  if(unit&&['unidade','unidades'].includes(unit)&&key)factor=specific[norm2(key)]||50;
  if(unit&&['file','files'].includes(unit)&&key)factor=specific[norm2(key)]||100;
  if(liquid&&unit&&!['ml','copo','copos','xicara','xicaras'].includes(unit))factor=0;
@@ -52,7 +59,7 @@ function draw(){
  let sel=document.createElement('select');sel.setAttribute('aria-label','Alimento '+(i+1));sel.add(new Option('Selecione o alimento',''));Object.keys(foods).forEach(k=>sel.add(new Option(k,k)));sel.value=x.key||'';
  let inp=document.createElement('input');inp.type='number';inp.min='0.1';inp.max='5000';inp.step='any';inp.value=x.qty||'';inp.setAttribute('aria-label','Quantidade em g ou ml');
  let note=document.createElement('p');note.className='muted';
- function label(){note.textContent='Unidade: '+(x.key&&['Leite integral','Café sem açúcar'].includes(x.key)?'ml':'g')+(x.approx?' · Medida caseira aproximada':'');}
+ function label(){note.textContent='Unidade: '+(x.key&&['Leite integral','Café sem açúcar','Café com leite sem açúcar (estimativa)','Suco de frutas sem açúcar (estimativa)','Mingau de tapioca (estimativa)'].includes(x.key)?'ml':'g')+(x.approx?' · Medida caseira aproximada':'');}
  label();sel.onchange=()=>{x.key=sel.value;label();update()};inp.oninput=()=>{x.qty=Number(inp.value);update()};
  let labelEl=document.createElement('p');labelEl.textContent=x.raw+(x.reason?' · '+x.reason:'');
  row.append(labelEl,sel,inp,note);out.append(row);
@@ -60,7 +67,7 @@ function draw(){
  let summary=document.createElement('p');let select=document.createElement('select');select.setAttribute('aria-label','Refeição');['Café da manhã','Almoço','Lanche','Jantar','Outros'].forEach(k=>select.add(new Option(k,k)));select.value=kind;select.onchange=()=>kind=select.value;
  let saveBtn=document.createElement('button');saveBtn.type='button';saveBtn.textContent='Salvar no diário';
  function update(){totals=[0,0,0,0];valid=pending.every(x=>foods[x.key]&&Number.isFinite(x.qty)&&x.qty>0&&x.qty<=5000);if(valid)pending.forEach(x=>foods[x.key].forEach((v,i)=>totals[i]+=v*x.qty/100));saveBtn.disabled=!valid;summary.textContent=valid?'Estimativa: '+totals.map(v=>Math.round(v*10)/10).map((v,i)=>v+[' kcal',' g proteína',' g carboidratos',' g gorduras'][i]).join(' · '):'Selecione os alimentos e informe as quantidades.';}
- saveBtn.onclick=()=>{update();if(!valid)return;let food=pending.map(x=>x.key+' '+x.qty+' '+(['Leite integral','Café sem açúcar'].includes(x.key)?'ml':'g')).join('; ');let t=totals.map(v=>Math.round(v*10)/10);day().meals.push({kind,food,cal:t[0],pro:t[1],carb:t[2],fat:t[3]});save();render();msg('Assistente','Refeição registrada no diário da data selecionada.');pending=[];out.replaceChildren();};
+ saveBtn.onclick=()=>{update();if(!valid)return;let food=pending.map(x=>x.key+' '+x.qty+' '+(['Leite integral','Café sem açúcar','Café com leite sem açúcar (estimativa)','Suco de frutas sem açúcar (estimativa)','Mingau de tapioca (estimativa)'].includes(x.key)?'ml':'g')).join('; ');let t=totals.map(v=>Math.round(v*10)/10);day().meals.push({kind,food,cal:t[0],pro:t[1],carb:t[2],fat:t[3]});save();render();msg('Assistente','Refeição registrada no diário da data selecionada.');pending=[];out.replaceChildren();};
  out.append(summary,select,saveBtn);update();
 }
 el('assistantForm').onsubmit=e=>{e.preventDefault();let raw=el('assistantInput').value.trim();if(!raw)return;msg('Você',raw);pending=parse(raw);msg('Assistente','Confira os alimentos e as quantidades abaixo. Medidas caseiras são aproximações. Informe os pesos que faltam, especialmente frango, caldo e salada. Frango frito usa uma média; registre o caldo separadamente. Confira o óleo e os molhos.');draw();el('assistantInput').value='';};
