@@ -85,23 +85,33 @@ $('trainingPlan').innerHTML=plans().map(([n,ex],i)=>'<details><summary>'+esc(n)+
 $('trainingDay').innerHTML=plans().map(([n],i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('');
 $('trainingHistory').innerHTML=(db.training||[]).map((v,i)=>({...v,i})).sort((a,b)=>b.date.localeCompare(a.date)).map(v=>'<div class="item"><span>'+esc(v.date.split('-').reverse().join('/'))+' · '+esc(v.planName||plans()[v.plan]?.[0]||'Treino')+' · '+esc(v.load||'')+' · '+esc(v.note||'')+'</span><button class="del" onclick="removeTraining('+v.i+')">Excluir</button></div>').join('')||'<p class="muted">Nenhum treino registrado.</p>';
 }
+const exerciseGuide={
+'Supino na máquina':['Ajuste o banco para as alças ficarem na altura do peito.','Apoie as costas e empurre as alças à frente, sem travar os cotovelos.','Retorne devagar, mantendo os ombros apoiados.'],
+'Remada baixa':['Sente-se com os pés apoiados e a coluna neutra.','Puxe o puxador em direção ao abdômen, levando os cotovelos para trás.','Retorne lentamente, sem balançar o tronco.'],
+'Desenvolvimento na máquina':['Ajuste o banco para as alças começarem na altura dos ombros.','Empurre para cima sem arquear a lombar.','Desça devagar até uma amplitude confortável.'],
+'Puxada frontal':['Sente-se e ajuste o apoio das coxas.','Puxe a barra pela frente em direção à parte superior do peito.','Retorne com controle, sem balançar o corpo.'],
+'Tríceps na polia':['Fique de frente para a polia com os cotovelos próximos ao corpo.','Estenda os cotovelos para baixo.','Retorne devagar, mantendo os braços estáveis.'],
+'Rosca com halteres':['Em pé, segure os halteres com os braços ao lado do corpo.','Flexione os cotovelos, elevando os pesos sem balançar.','Desça lentamente.'],
+'Agachamento guiado':['Posicione-se na máquina e ajuste as travas de segurança com orientação.','Flexione quadris e joelhos mantendo os pés apoiados e a coluna neutra.','Suba de forma controlada, sem travar os joelhos.'],
+'Leg press':['Apoie as costas e coloque os pés na plataforma.','Flexione os joelhos até uma amplitude confortável, sem tirar o quadril do banco.','Empurre a plataforma sem travar os joelhos.'],
+'Cadeira extensora':['Ajuste o eixo da máquina à altura dos joelhos.','Estenda as pernas de forma controlada.','Retorne devagar, mantendo as costas apoiadas.'],
+'Mesa flexora':['Deite-se com o apoio próximo aos tornozelos.','Flexione os joelhos levando os calcanhares em direção aos glúteos.','Retorne lentamente sem levantar o quadril.'],
+'Panturrilha':['Apoie a parte da frente dos pés com equilíbrio.','Eleve os calcanhares de forma controlada.','Desça lentamente sem dar impulso.'],
+'Prancha':['Apoie os antebraços no chão com os cotovelos sob os ombros.','Mantenha o corpo alinhado da cabeça aos calcanhares.','Contraia o abdômen e respire normalmente durante o tempo indicado.'],
+'Supino inclinado':['Ajuste o banco inclinado e apoie os pés no chão.','Empurre os pesos para cima a partir da parte superior do peito.','Desça com controle, sem forçar os ombros.'],
+'Remada na máquina':['Ajuste o banco e mantenha o tronco apoiado ou ereto.','Puxe as alças em direção ao tronco.','Retorne devagar sem balançar.'],
+'Elevação lateral':['Segure os halteres ao lado do corpo, com os cotovelos levemente flexionados.','Eleve os braços lateralmente até aproximadamente a altura dos ombros.','Desça devagar sem impulso.'],
+'Levantamento terra romeno leve':['Em pé, segure os pesos à frente das coxas e flexione levemente os joelhos.','Leve o quadril para trás, mantendo os pesos próximos às pernas e a coluna neutra.','Retorne estendendo o quadril, sem arquear a lombar.'],
+'Cadeira flexora':['Ajuste o banco e o apoio das pernas conforme a máquina.','Flexione os joelhos puxando o apoio para baixo.','Retorne lentamente, mantendo o quadril apoiado.']
+};
 function showExercise(i,j){
 let x=plans()[i][1][j],el=$('demo-'+i+'-'+j);
 if(el.innerHTML){el.innerHTML='';return}
-el.innerHTML='<section><h3>'+esc(x.name)+'</h3><div class="exerciseMedia"></div><p class="muted">Confira a demonstração e peça orientação sobre a técnica. A imagem pode não mostrar todas as etapas.</p></section>';
+let steps=exerciseGuide[x.name];
+el.innerHTML='<section><h3>'+esc(x.name)+'</h3><p><b>Como executar</b></p>'+(steps?'<ol>'+steps.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>':'<p>Exercício personalizado. Consulte um profissional para orientar a execução.</p>')+'<div class="exerciseMedia"></div><p class="muted">Use carga confortável e peça orientação ao instrutor. Interrompa se sentir dor.</p></section>';
 let media=el.querySelector('.exerciseMedia');
-if(x.image){let img=document.createElement('img');img.src=x.image;img.alt='Demonstração: '+x.name;img.style='max-width:100%;max-height:320px;object-fit:contain';img.onerror=()=>{img.remove();media.append('Imagem indisponível.')};media.append(img);return}
-media.innerHTML='<p>Buscando demonstrações na biblioteca Wger…</p>';
-let term=x.name;
-const english={'Supino na máquina':'machine chest press','Remada baixa':'seated cable row','Desenvolvimento na máquina':'machine shoulder press','Puxada frontal':'lat pulldown','Tríceps na polia':'triceps pushdown','Rosca com halteres':'dumbbell curl','Agachamento guiado':'smith squat','Leg press':'leg press','Cadeira extensora':'leg extension','Mesa flexora':'lying leg curl','Panturrilha':'calf raise','Prancha':'plank','Supino inclinado':'incline bench press','Remada na máquina':'machine row','Elevação lateral':'lateral raise','Levantamento terra romeno leve':'romanian deadlift','Cadeira flexora':'seated leg curl'};
-let q=english[term]||term;
-fetch('https://wger.de/api/v2/exercise/search/?term='+encodeURIComponent(q)+'&language=2&format=json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
-let hits=(data.suggestions||[]).filter(h=>h.data?.image).slice(0,6);
-media.innerHTML='';
-if(!hits.length)media.append('Nenhuma imagem encontrada para este exercício.');
-for(let h of hits){let item=document.createElement('div');item.className='item';let img=document.createElement('img');img.src=h.data.image;img.alt=h.value;img.style='width:100px;max-height:110px;object-fit:contain';let label=document.createElement('span');label.textContent=h.value;let link=document.createElement('a');link.href='https://wger.de/en/exercise/';link.target='_blank';link.rel='noopener';link.textContent='Biblioteca Wger';item.append(img,label,link);media.append(item)}
-let note=document.createElement('p');note.className='muted';note.textContent='Resultados externos do Wger: confira se correspondem ao exercício. Para créditos e licença, consulte a biblioteca.';media.append(note);
-}).catch(()=>{media.innerHTML='<p>Não foi possível carregar as imagens. Verifique sua conexão.</p>'});
+if(x.image){let img=document.createElement('img');img.alt='Demonstração: '+x.name;img.style='max-width:100%;max-height:320px;object-fit:contain';img.onerror=()=>{img.remove();media.append('Imagem personalizada indisponível. O guia de execução continua disponível.');};img.src=x.image;media.append(img);}
+let link=document.createElement('a');link.href='https://www.youtube.com/results?search_query='+encodeURIComponent('execução correta exercício '+x.name);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buscar vídeo de demonstração no YouTube';media.append(link);
 }
 function editTraining(){
 let el=$('trainingEditor');el.innerHTML='<section><h3>Personalizar treinos</h3><p class="muted">Altere nomes, séries, repetições e, se desejar, cole o endereço HTTPS de uma imagem ou GIF do exercício.</p><form id="planEdit"></form></section>';
