@@ -28,14 +28,16 @@ let pending=[],kind='Almoço';
 function msg(who,t){let p=document.createElement('p');p.style.cssText='padding:10px;border-radius:12px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere';p.textContent=who+': '+t;el('assistantChat').append(p);el('assistantChat').scrollTop=el('assistantChat').scrollHeight;}
 function findFood(s){let n=norm2(s).replace(/^(de|do|da|dos|das) /,'');return Object.keys(foods).find(k=>norm2(k)===n)||alias[n]||null}
 function parse(raw){
- let s=norm2(raw).replace(/[.!?]+$/,'').replace(/^(eu )?(comi|consumi|almocei|jantei|tomei)\s+/,'').replace(/^(no|na) (cafe da manha|almoco|lanche|jantar)[:, ]+/,'');
- let parts=s.split(/;|\n|,(?!\d)|\s+e\s+/).map(x=>x.trim()).filter(Boolean);
+ let s=norm2(raw).replace(/^(hoje\s+)?(eu\s+)?(no cafe da manha|no almoco|no lanche|no jantar)\s*[:,]?\s*/,'').replace(/[.!?]+$/,'').replace(/^(eu )?(comi|consumi|almocei|jantei|tomei)\s+/,'').replace(/^(no|na) (cafe da manha|almoco|lanche|jantar)[:, ]+/,'');
+ // Preserve food names containing "e"; split before quantities or common foods.
+ let parts=s.split(/;|\n|,(?!\d)|\s+e\s+(?=(?:\d|um\b|uma\b|dois\b|duas\b|tres\b|quatro\b|cinco\b|seis\b|sete\b|oito\b|nove\b|dez\b|meia\b|meio\b))|\s+e\s+(?=(?:cafe|suco|mingau|cuscuz|requeijao|arroz|feijao|frango|salada|leite)\b)/).map(x=>x.trim()).filter(Boolean);
  return parts.map(part=>{
  let m=part.match(/^(\d+(?:[.,]\d+)?|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|meia|meio)\s+(.+)$/);
- if(!m){let key=findFood(part);return {key,qty:0,raw:part,reason:key?'Informe a quantidade em gramas ou ml':'Selecione o alimento e informe a quantidade',approx:true};}
+ if(!m){let key=findFood(part.replace(/^(um|uma) /,''));return {key,qty:0,raw:part,reason:key?'Informe a quantidade em gramas ou ml':'Selecione o alimento e informe a quantidade',approx:true};}
  let count=numberWords[m[1]]??Number(m[1].replace(',','.')),rest=m[2],unit=Object.keys(units).sort((a,b)=>b.length-a.length).find(u=>rest.startsWith(u+' ')||rest===u);
  let name=unit?rest.slice(unit.length).trim():rest;
  let key=findFood(name);
+ if(!key)key=findFood(name.replace(/^(de|do|da) /,''));
  if(!key&&unit&&['unidade','unidades','fatia','fatias','file','files'].includes(unit)){key=findFood(name.replace(/s$/,''))}
  if(!key&&!unit){key=findFood(rest.replace(/s$/,''))}
  let liquid=key&&['Leite integral','Café sem açúcar','Café com leite sem açúcar (estimativa)','Suco de frutas sem açúcar (estimativa)','Mingau de tapioca (estimativa)'].includes(key);
@@ -52,7 +54,7 @@ function parse(raw){
 function draw(){
  let out=el('assistantReview');out.replaceChildren();
  if(!pending.length)return;
- let title=document.createElement('h3');title.textContent='Confira as porções';out.append(title);let hint=document.createElement('p');hint.textContent='Para itens sem quantidade, informe uma porção aproximada em gramas. Registre o caldo separadamente.';out.append(hint);
+ let title=document.createElement('h3');title.textContent='Confira as porções';out.append(title);let hint=document.createElement('p');hint.textContent='Revise cada alimento e ajuste a quantidade em g ou ml. Itens não reconhecidos precisam ser selecionados. As medidas caseiras são estimativas.';out.append(hint);
  let totals=[0,0,0,0],valid=true;
  pending.forEach((x,i)=>{
  let row=document.createElement('div');row.className='stat';row.style.marginBottom='8px';
@@ -70,7 +72,7 @@ function draw(){
  saveBtn.onclick=()=>{update();if(!valid)return;let food=pending.map(x=>x.key+' '+x.qty+' '+(['Leite integral','Café sem açúcar','Café com leite sem açúcar (estimativa)','Suco de frutas sem açúcar (estimativa)','Mingau de tapioca (estimativa)'].includes(x.key)?'ml':'g')).join('; ');let t=totals.map(v=>Math.round(v*10)/10);day().meals.push({kind,food,cal:t[0],pro:t[1],carb:t[2],fat:t[3]});save();render();msg('Assistente','Refeição registrada no diário da data selecionada.');pending=[];out.replaceChildren();};
  out.append(summary,select,saveBtn);update();
 }
-el('assistantForm').onsubmit=e=>{e.preventDefault();let raw=el('assistantInput').value.trim();if(!raw)return;msg('Você',raw);pending=parse(raw);msg('Assistente','Confira os alimentos e as quantidades abaixo. Medidas caseiras são aproximações. Informe os pesos que faltam, especialmente frango, caldo e salada. Frango frito usa uma média; registre o caldo separadamente. Confira o óleo e os molhos.');draw();el('assistantInput').value='';};
+el('assistantForm').onsubmit=e=>{e.preventDefault();let raw=el('assistantInput').value.trim();if(!raw)return;msg('Você',raw);pending=parse(raw);let missing=pending.filter(x=>!x.key||!x.qty).length;msg('Assistente',missing?'Identifiquei '+pending.length+' item(ns). Há '+missing+' item(ns) que precisam de alimento ou quantidade. Complete os campos abaixo antes de salvar.':'Identifiquei '+pending.length+' item(ns). Confira as porções e a estimativa abaixo antes de salvar.');draw();el('assistantInput').value='';};
 el('assistantClear').onclick=()=>{pending=[];el('assistantChat').replaceChildren();el('assistantReview').replaceChildren();el('assistantInput').value='';msg('Assistente','Olá! Descreva sua refeição. Ex.: 3 colheres de sopa de arroz; 1 concha de feijão; 1 filé de frango.');};
 el('assistantClear').click();
 el('estimateBtn').onclick=()=>{let raw=el('estimateText').value.trim();if(!raw){el('estimateResult').textContent='Descreva a refeição primeiro.';return;}el('assistantInput').value=raw;el('assistantForm').requestSubmit();el('assistantPanel').scrollIntoView({behavior:'smooth',block:'start'});el('estimateResult').textContent='Descrição enviada à Assistente Evolução. Confira as porções acima.';};
