@@ -3,7 +3,14 @@
 const panel=document.createElement('section');
 panel.id='assistantPanel';
 panel.innerHTML='<h2>Assistente Evolução</h2><p class="muted">Estimativa por regras locais, sem IA. Informe alimentos e porções; confirme antes de registrar.</p><div id="assistantChat" role="log" aria-live="polite" style="max-height:340px;overflow:auto"></div><form id="assistantForm"><label for="assistantInput">Sua refeição</label><textarea id="assistantInput" rows="3" required placeholder="Ex.: 3 colheres de arroz e 1 concha de feijão"></textarea><div class="actions"><button>Analisar refeição</button><button type="button" class="alt" id="assistantClear">Limpar conversa</button></div></form><div id="assistantReview"></div>';
-document.getElementById('day').prepend(panel);
+const foodForm=document.getElementById('foodForm');
+if(foodForm && foodForm.parentElement){
+ foodForm.parentElement.insertBefore(panel,foodForm);
+ panel.style.marginBottom='20px';
+ panel.style.border='1px solid var(--border, #8885)';
+ panel.style.padding='14px';
+ panel.style.borderRadius='12px';
+}else document.getElementById('day').prepend(panel);
 const el=id=>document.getElementById(id);
 const norm2=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 Object.assign(foods,{
