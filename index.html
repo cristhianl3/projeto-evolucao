@@ -36,6 +36,13 @@ function removeMeal(i){if(confirm('Excluir esta refeição?')){day().meals.splic
 // Valores aproximados por 100 g (leite por 100 ml); alimentos prontos, salvo aveia e óleo.
 const foods={
  'Ovo frito (sem óleo adicionado)':[155,13,1,11], 'Pão francês':[300,8,58,3.1], 'Café sem açúcar':[2,.1,.3,0], 'Leite integral':[61,3.2,4.7,3.3], 'Banana':[89,1.1,23,.3], 'Aveia':[389,17,66,7], 'Mamão':[43,.5,11,.3], 'Cuscuz de milho cozido':[113,2.2,25,.7], 'Inhame cozido':[116,1.5,27.5,.2], 'Arroz cozido':[128,2.5,28,.2], 'Feijão cozido':[76,4.8,14,.5], 'Peito de frango grelhado':[159,32,0,2.5], 'Carne moída magra cozida':[219,26,0,12], 'Salada de folhas e tomate':[25,1,5,.3], 'Óleo de soja':[884,0,0,100], 'Batata-doce cozida':[77,.6,18,.1], 'Macarrão cozido':[158,5.8,31,.9], 'Legumes cozidos':[35,2,7,.3], 'Aipim cozido':[125,.6,30,.3], 'Ovo cozido':[155,13,1,11], 'Lentilha cozida':[93,6.3,16,.5], 'Maçã':[52,.3,14,.2]};
+// Alimentos personalizados: valores por 100 g ou 100 ml, sincronizados no perfil.
+db.customFoods??={};
+const builtinFoodNames=new Set(Object.keys(foods));
+for(const [name,item] of Object.entries(db.customFoods)){
+ if(!builtinFoodNames.has(name)&&name!=='__proto__'&&Array.isArray(item.values)&&item.values.length===4)foods[name]=item.values;
+}
+function foodUnit(name){return db.customFoods?.[name]?.unit||(['Leite integral','Café sem açúcar'].includes(name)?'ml':'g');}
 // Cardápios econômicos: sem peixe, sem suplementos; óleo contabilizado separadamente.
 const templates=[
 [[['Pão francês',100],['Ovo frito (sem óleo adicionado)',100],['Óleo de soja',5],['Café sem açúcar',100]],[['Arroz cozido',200],['Feijão cozido',150],['Peito de frango grelhado',150],['Salada de folhas e tomate',100],['Óleo de soja',5]],[['Banana',120],['Aveia',40],['Leite integral',200]],[['Arroz cozido',180],['Feijão cozido',120],['Peito de frango grelhado',140],['Legumes cozidos',150],['Óleo de soja',5]]],
@@ -58,9 +65,40 @@ function removePurchase(i){if(confirm('Excluir esta compra?')){db.family.purchas
 $('budgetForm').onsubmit=e=>{e.preventDefault();db.family.limit=Number($('budgetLimit').value);save();render()};
 $('purchaseForm').onsubmit=e=>{e.preventDefault();let name=$('purchaseName').value.trim(),value=Number($('purchaseValue').value);if(!name||!Number.isFinite(value)||value<=0)return;db.family.purchases.push({date:$('date').value||today(),name,value});save();e.target.reset();render()};
 function fillFood(){let q=$('foodSearch').value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');let old=$('foodPick').value;let matches=Object.keys(foods).filter(f=>f.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(q));$('foodPick').innerHTML=matches.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');if(matches.includes(old))$('foodPick').value=old;previewFood()}
-function previewFood(){let f=$('foodPick').value,g=Number($('foodGrams').value);if(!foods[f]||!Number.isFinite(g)||g<=0){$('foodPreview').textContent='Selecione um alimento e uma quantidade.';return}let n=foods[f].map(v=>v*g/100);$('foodPreview').textContent=`${fmt(n[0])} kcal · P ${fmt(n[1])} g · C ${fmt(n[2])} g · G ${fmt(n[3])} g`}
+function previewFood(){let f=$('foodPick').value,g=Number($('foodGrams').value);if(!Object.hasOwn(foods,f)||!Number.isFinite(g)||g<=0){$('foodPreview').textContent='Selecione um alimento e uma quantidade.';return}let n=foods[f].map(v=>v*g/100);$('foodPreview').textContent=`${fmt(n[0])} kcal · P ${fmt(n[1])} g · C ${fmt(n[2])} g · G ${fmt(n[3])} g`}
 $('foodSearch').oninput=fillFood;$('foodPick').onchange=previewFood;$('foodGrams').oninput=previewFood;
-$('foodForm').onsubmit=e=>{e.preventDefault();let f=$('foodPick').value,g=Number($('foodGrams').value);if(!foods[f]||!Number.isFinite(g)||g<=0)return;let n=foods[f].map(v=>Math.round(v*g/100*10)/10);day().meals.push({kind:$('foodKind').value,food:f+' · '+g+(['Leite integral','Café sem açúcar'].includes(f)?' ml':' g'),cal:n[0],pro:n[1],carb:n[2],fat:n[3]});save();render();$('foodPreview').textContent='Alimento registrado. '+$('foodPreview').textContent};fillFood();
+$('foodForm').onsubmit=e=>{e.preventDefault();let f=$('foodPick').value,g=Number($('foodGrams').value);if(!Object.hasOwn(foods,f)||!Number.isFinite(g)||g<=0)return;let n=foods[f].map(v=>Math.round(v*g/100*10)/10);day().meals.push({kind:$('foodKind').value,food:f+' · '+g+(' '+foodUnit(f)),cal:n[0],pro:n[1],carb:n[2],fat:n[3]});save();render();$('foodPreview').textContent='Alimento registrado. '+$('foodPreview').textContent};fillFood();
+(()=>{
+const form=document.createElement('form'), panel=document.createElement('section');
+panel.innerHTML='<h2>Meus alimentos</h2><p class="muted">Cadastre alimentos que não estão na base. Informe os nutrientes por 100 g ou 100 ml, conforme o rótulo. Os valores serão salvos na sua conta.</p>';
+form.innerHTML='<label>Nome do alimento</label><input name="name" required maxlength="100" placeholder="Ex.: Requeijão cremoso"><label>Unidade de referência</label><select name="unit"><option value="g">100 g</option><option value="ml">100 ml</option></select><div class="grid">'+[['cal','Calorias (kcal)'],['pro','Proteínas (g)'],['carb','Carboidratos (g)'],['fat','Gorduras (g)']].map(([k,l])=>'<div><label>'+l+'</label><input name="'+k+'" type="number" min="0" step="any" required></div>').join('')+'</div><div class="actions"><button type="submit">Salvar alimento</button><button type="button" class="alt" id="customCancel" hidden>Cancelar edição</button></div>';
+const list=document.createElement('div'), msg=document.createElement('p');msg.setAttribute('role','status');panel.append(form,msg,list);
+$('foodForm').closest('section').after(panel);
+let editing=null;
+const reset=()=>{editing=null;form.reset();$('customCancel').hidden=true;};
+$('customCancel').onclick=reset;
+function refresh(){
+ list.replaceChildren();
+ for(const [name,item] of Object.entries(db.customFoods||{})){
+  const row=document.createElement('div');row.className='item';
+  const label=document.createElement('span');label.textContent=name+' · '+fmt(item.values[0])+' kcal / 100 '+item.unit;
+  const actions=document.createElement('div');actions.className='actions';
+  const edit=document.createElement('button');edit.type='button';edit.className='alt';edit.textContent='Editar';edit.onclick=()=>{editing=name;form.elements.name.value=name;form.elements.unit.value=item.unit;['cal','pro','carb','fat'].forEach((k,i)=>form.elements[k].value=item.values[i]);$('customCancel').hidden=false;form.elements.name.focus();};
+  const del=document.createElement('button');del.type='button';del.className='del';del.textContent='Excluir';del.onclick=()=>{if(!confirm('Excluir este alimento da lista? Registros anteriores serão mantidos.'))return;delete db.customFoods[name];delete foods[name];if(editing===name)reset();save();fillFood();refresh();msg.textContent='Alimento excluído.';};
+  actions.append(edit,del);row.append(label,actions);list.append(row);
+ }
+}
+form.onsubmit=e=>{e.preventDefault();const name=form.elements.name.value.trim(),unit=form.elements.unit.value;
+ if(!name||['__proto__','constructor','prototype'].includes(name)){msg.textContent='Informe um nome válido.';return;}
+ const same=Object.keys(foods).find(n=>n.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'));
+ if(same&&same!==editing){msg.textContent='Este nome já existe. Escolha outro nome ou edite o alimento personalizado.';return;}
+ const values=['cal','pro','carb','fat'].map(k=>Number(form.elements[k].value));
+ if(values.some(v=>!Number.isFinite(v)||v<0)){msg.textContent='Confira os valores nutricionais.';return;}
+ if(editing&&editing!==name){delete db.customFoods[editing];delete foods[editing];}
+ db.customFoods[name]={unit,values};foods[name]=values;save();reset();$('foodSearch').value='';fillFood();$('foodPick').value=name;previewFood();refresh();msg.textContent='Alimento salvo e disponível no diário.';
+};
+refresh();
+})();
 if(db.autoGoals===undefined){db.autoGoals=true;autoCalculate();save()}
 function renderExtra(){
 let weights=Object.entries(db.days).filter(([k,v])=>v.kg&&k<=today()).sort(([a],[b])=>a.localeCompare(b));
