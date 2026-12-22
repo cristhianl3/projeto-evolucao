@@ -6,7 +6,11 @@ const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const defaultConfig={url:'https://ktanxscilvnnkptgpwxr.supabase.co',key:'sb_publishable_Cs0Al-ATPFf1-Z-QUH0I7g_yozvLh6S'};
 let cfg=defaultConfig, session=read(sessKey), revision=null, baseline=null, busy=false, paused=false, timer;
 const originalSave=window.save;
-const snapshot=()=>JSON.stringify(db);
+const stable=v=>JSON.stringify(v,function(k,x){return x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x});
+const snapshot=()=>stable(db);
+const markKey='evolucaoCloudBaseline';
+function mark(){try{write(markKey,{owner:session.user.id,revision,baseline});}catch(e){say('Não foi possível salvar o estado da sincronização.');}}
+
 const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
 const panel=document.createElement('section');panel.id='cloudPanel';
 panel.innerHTML='<h2>Sincronização entre dispositivos</h2><p class="muted">Entre na mesma conta para acessar seus dados no computador e no celular.</p><div id="cloudStatus"></div><div id="cloudControls"></div>';
@@ -34,7 +38,7 @@ async function put(data,ver){
  let a=await request('/rest/v1/evolucao_dados?user_id=eq.'+encodeURIComponent(uid)+'&versao=eq.'+ver,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({dados:data,versao:ver+1,atualizado_em:new Date().toISOString()})});
  if(!a?.length)throw Error('Os dados foram alterados em outro dispositivo. Sincronização pausada.');return ver+1;
 }
-function adopt(r){if(!valid(r.dados))throw Error('Dados da nuvem inválidos.');db=r.dados;originalSave();revision=r.versao;baseline=snapshot();window.render();paused=false;write(ownerKey,session.user.id);}
+function adopt(r){if(!valid(r.dados))throw Error('Dados da nuvem inválidos.');db=r.dados;originalSave();revision=r.versao;baseline=snapshot();window.render();paused=false;write(ownerKey,session.user.id);mark();}
 function choice(r){
  paused=true;controls.replaceChildren();say('Há dados na nuvem e dados locais. Escolha qual conjunto manter; a escolha substitui o outro.');
  controls.append(btn('Usar dados da nuvem',()=>{if(confirm('Substituir os dados locais pelos da nuvem?')){try{adopt(r);show();say('Dados da nuvem carregados.')}catch(e){say(e.message)}}}),btn('Enviar dados deste dispositivo',async()=>{if(!confirm('Substituir os dados da nuvem pelos dados deste dispositivo?'))return;try{revision=await put(JSON.parse(snapshot()),r.versao);baseline=snapshot();write(ownerKey,session.user.id);paused=false;show();say('Dados enviados.')}catch(e){say(e.message);}}));
@@ -43,11 +47,17 @@ function choice(r){
 async function initialize(){
  if(!session)return;
  try{let r=await row(), owner=read(ownerKey);
- if(r){if(JSON.stringify(r.dados)===snapshot()){revision=r.versao;baseline=snapshot();write(ownerKey,session.user.id);paused=false;show();say('Sincronizado.');}else choice(r);}
+ if(r){
+ const saved=read(markKey),local=snapshot();
+ if(stable(r.dados)===local){revision=r.versao;baseline=local;write(ownerKey,session.user.id);mark();paused=false;show();say('Sincronizado.');}
+ else if(saved&&saved.owner===session.user.id&&owner===session.user.id){
+ revision=saved.revision;baseline=saved.baseline;paused=false;show();await sync();
+ }else choice(r);
+ }
  else {if(owner&&owner!==session.user.id){paused=true;show();say('Este navegador contém dados de outra conta. Exporte um backup e confirme antes de enviar.');controls.append(btn('Enviar dados locais para esta conta',async()=>{if(confirm('Enviar os dados locais para esta conta?'))await uploadFirst();}));}else await uploadFirst();}
  }catch(e){paused=true;show();say('Não foi possível conectar: '+e.message);}
 }
-async function uploadFirst(){try{let snap=snapshot();revision=await put(JSON.parse(snap),null);baseline=snap;write(ownerKey,session.user.id);paused=false;show();say('Dados enviados à nuvem.');if(snapshot()!==baseline)schedule();}catch(e){paused=true;show();say(e.message);}}
+async function uploadFirst(){try{let snap=snapshot();revision=await put(JSON.parse(snap),null);baseline=snap;write(ownerKey,session.user.id);mark();paused=false;show();say('Dados enviados à nuvem.');if(snapshot()!==baseline)schedule();}catch(e){paused=true;show();say(e.message);}}
 async function sync(){
  if(!session||paused||busy||revision===null)return;
  busy=true;
@@ -55,7 +65,7 @@ async function sync(){
  let local=snapshot(),changed=local!==baseline,remote=r.versao!==revision;
  if(remote&&changed){choice(r);return;}
  if(remote){adopt(r);say('Atualizado pela nuvem.');}
- else if(changed){revision=await put(JSON.parse(local),revision);baseline=local;say('Sincronizado.');}
+ else if(changed){revision=await put(JSON.parse(local),revision);baseline=local;mark();say('Sincronizado.');}
  }catch(e){say('Sincronização pendente: '+e.message);if(e.message.includes('outro dispositivo')){paused=true;show();controls.append(btn('Resolver conflito',initialize));}}
  finally{busy=false;if(!paused&&snapshot()!==baseline)schedule();}
 }
@@ -71,5 +81,5 @@ function show(){
  f.onsubmit=e=>{e.preventDefault();auth(false)};actions.append(btn('Criar conta',()=>auth(true)));actions.append(btn('Reenviar confirmação',async()=>{if(!email.reportValidity())return;try{await request('/auth/v1/resend?redirect_to='+encodeURIComponent('https://cristhianl3.github.io/projeto-evolucao/'),{method:'POST',body:JSON.stringify({type:'signup',email:email.value.trim()})},false);say('Se o cadastro estiver pendente, um novo e-mail será enviado. Confira também o spam.');}catch(e){say(e.message);}}));f.append(actions);controls.append(f);
 }
 show();if(session)initialize();else say(cfg?'Entre para sincronizar.':'Configure o banco para ativar a sincronização.');
-window.addEventListener('online',()=>{if(session&&!paused)sync()});window.addEventListener('focus',()=>{if(session&&!paused)sync()});setInterval(()=>{if(!document.hidden&&navigator.onLine)sync()},15000);
+window.addEventListener('online',()=>{if(session){if(paused)initialize();else sync()}});window.addEventListener('focus',()=>{if(session&&!paused)sync()});setInterval(()=>{if(!document.hidden&&navigator.onLine){if(session&&paused&&revision===null&&!controls.textContent.includes('Usar dados da nuvem'))initialize();else sync()}},15000);
 })();
