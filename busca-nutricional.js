@@ -46,11 +46,28 @@ async function search(term){
  const id=++request;results.replaceChildren();status.textContent='Buscando no Open Food Facts…';
  if(!navigator.onLine){status.textContent='Sem internet. Use a base local ou o cadastro manual.';return;}
  try{
- let url;
- if(/^\d{8,14}$/.test(term))url='https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(term)+'.json?fields='+fields;
- else url='https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(term)+'&search_simple=1&action=process&json=1&page_size=20&fields='+fields;
- const res=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!res.ok)throw Error('HTTP');
- const data=await res.json();if(id!==request)return;
+ const barcode=/^\d{8,14}$/.test(term);
+ const q=encodeURIComponent(term), f=encodeURIComponent(fields);
+ const urls=barcode
+ ? ['https://world.openfoodfacts.org/api/v2/product/'+q+'.json?fields='+f]
+ : ['https://world.openfoodfacts.org/api/v2/search?search_terms='+q+'&page_size=20&fields='+f,
+    'https://world.openfoodfacts.org/cgi/search.pl?search_terms='+q+'&search_simple=1&action=process&json=1&page_size=20&fields='+f];
+ let data=null;
+ for(const url of urls){
+  try{
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),12000);
+   try{
+    const res=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json'}});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const json=await res.json();
+    if(!json.product&&!Array.isArray(json.products))throw Error('Resposta inválida');
+    data=json;break;
+   }finally{clearTimeout(timer);}
+  }catch(e){/* tenta o endpoint alternativo */}
+ }
+ if(id!==request)return;
+ if(!data)throw Error('Consulta indisponível');
  const products=data.product?[data.product]:(data.products||[]);
  status.textContent=products.length?'Selecione um produto e confira o rótulo.':'Nenhum produto encontrado. Tente outro nome ou cadastre manualmente.';
  products.forEach(show);
