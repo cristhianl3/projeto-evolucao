@@ -227,7 +227,7 @@ function editMeal(i){
  dlg.addEventListener('close',()=>dlg.remove(),{once:true});
  form.onsubmit=e=>{e.preventDefault();const list=db.days[date]?.meals;if(!list||list[i]!==original){dlg.close();alert('A refeição mudou. Abra novamente para editar.');return;}const next={...original,kind:fields.kind.value,food:fields.food.value.trim()};if(!next.food)return;for(const k of ['cal','pro','carb','fat'])next[k]=Number(fields[k].value);list[i]=next;save();dlg.close();render();};dlg.showModal();
 }
-</script><script src="assistente-evolucao.js?v=636"></script><script src="sincronizacao.js?v=643"></script><script>
+</script><script src="assistente-evolucao.js?v=636"></script><script src="sincronizacao.js?v=644"></script><script>
 (()=>{
 let promptEvent=null;
 const panel=document.createElement('section');panel.id='appInstall';panel.innerHTML='<h2>Aplicativo Projeto Evolução</h2><p id="appInstallStatus" class="muted">Acesse pelo celular e adicione à tela inicial.</p><div class="actions"><button type="button" id="installApp" hidden>Instalar aplicativo</button><button type="button" class="alt" id="installHelp">Como instalar</button></div><p id="offlineStatus" class="muted" role="status"></p>';
